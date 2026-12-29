@@ -1,21 +1,13 @@
 'use strict';
 const { blocks } = require('./comments');
-const { offline } = require('./diagrams');
+const { renderMermaid } = require('./diagrams');
 const cache = new Map();
-let engine;
+
 async function diagram(source, dark) {
   if (!source.trim() || source.length > 8000) throw new Error('Empty or oversized diagram');
   const key = (dark?'D':'L')+source;
   if (cache.has(key)) return cache.get(key);
-  engine ||= import('beautiful-mermaid').catch(err=>{
-    if (err.code === 'ERR_MODULE_NOT_FOUND') return null;
-    throw err;
-  });
-  const lib = await engine;
-  const svg = lib ? lib.renderMermaidSVG(source, {
-    bg:dark?'#202632':'#f8fafc', fg:dark?'#ebf1fc':'#122743',
-    accent:dark?'#64dbc9':'#08796c', transparent:false
-  }) : offline(source,dark);
+  const svg = await renderMermaid(source,dark);
   if (!/<svg\b/.test(svg) || svg.length>400000) throw new Error('Invalid or oversized SVG');
   if (cache.size>=32) cache.delete(cache.keys().next().value);
   cache.set(key,svg);
@@ -26,23 +18,46 @@ function image(svg, size='') {
   return '<img src="data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64')+'"'+size+'>';
 }
 
-function prose(value,dark) {
-  return value.replace(/(\x60+)[^\x60]*?\1|\\\$|\$\$([\s\S]+?)\$\$|\$([^$\r\n]+)\$/g,
-    (all,code,block,inline)=>{
-      if (code || (!block && !inline) || all.length>3000) return all;
-      try {
-        const svg = require('./math').formula((block||inline).trim(),!!block,dark);
-        return block?'\n\n'+image(svg)+'\n\n':image(svg);
-      } catch {return all;}
-    });
+function prose(value,dark,append) {
+  const tokens=/(\x60+)[^\x60]*?\1|\\\$|\$\$([\s\S]+?)\$\$|\$([^$\r\n]+)\$/g;
+  let offset=0;
+  for (const match of value.matchAll(tokens)) {
+    const [all,code,block,inline]=match;
+    if (code || (!block && !inline) || all.length>3000) continue;
+    let svg;
+    try {
+      svg=require('./math').formula((block||inline).trim(),!!block,dark);
+    } catch {continue;}
+    append(value.slice(offset,match.index));
+    append(image(svg),!!block);
+    offset=match.index+all.length;
+  }
+  append(value.slice(offset));
 }
 
 async function render(text,dark,maxWidth=480) {
   const chunks = [];
+  const sections = [];
+  let pending='';
+  function flush() {
+    if (pending.trim()) sections.push(pending.replace(/^\n+|\n+$/g,''));
+    pending='';
+  }
+  function append(value,standalone=false) {
+    if (!standalone) {
+      pending+=value;
+      chunks.push(value);
+      return;
+    }
+    flush();
+    sections.push('<p align="center">'+value+'</p>');
+    chunks.push('\n\n'+value+'\n\n');
+  }
   let hasDiagram=false;
   for (const {kind,value} of blocks(text)) {
-    if (kind==='prose') chunks.push(prose(value,dark));
-    else if (kind==='code') chunks.push(value);
+    if (chunks.length) append('\n');
+    if (kind==='prose') prose(value,dark,append);
+    else if (kind==='code') append(value);
     else {
       hasDiagram=true;
       try {
@@ -56,12 +71,13 @@ async function render(text,dark,maxWidth=480) {
           // Keep the image's intrinsic size correct even when the host strips HTML dimensions.
           svg = svg.replace(/<svg\b[^>]*>/,tag=>tag.replace(/\s(?:width|height)=["'][^"']*["']/g,'').replace('>',size+'>'));
         }
-        chunks.push('\n'+image(svg,size)+'\n');
+        append(image(svg,size),true);
       } catch {
-        chunks.push('\n**Diagram unavailable. Check the syntax or open the side preview.**\n\n'+value+'\n');
+        append('\n**Diagram unavailable. Check the syntax or try Native Markdown Preview.**\n\n'+value+'\n');
       }
     }
   }
-  return {html:chunks.join('\n'),hasDiagram};
+  flush();
+  return {html:chunks.join(''),sections,hasDiagram};
 }
 module.exports = { render,diagram };

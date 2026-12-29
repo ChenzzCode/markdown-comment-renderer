@@ -25,7 +25,7 @@ function activate(context) {
       const markdown = html.replace(/<img src="data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+"(?: width="\d+" height="\d+")?>/g,
         tag=>'MCRIMAGE'+(images.push(tag)-1)+'END');
       body = await vscode.commands.executeCommand('markdown.api.render',markdown);
-      if (typeof body==='string') body=body.replace(/MCRIMAGE(\d+)END/g,(key,n)=>images[n] || key);
+      if (typeof body==='string') body=body.replace(/<p([^>]*)>\s*(MCRIMAGE\d+END)\s*<\/p>/g,'<p class="mcr-display">$2</p>').replace(/MCRIMAGE(\d+)END/g,(key,n)=>images[n] || key);
       if (typeof body !== 'string') throw Error('No renderer');
     } catch {
       body = '<pre>'+source.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>';
@@ -33,7 +33,7 @@ function activate(context) {
     if (ticket!==revision || panel!==active) return;
     active.webview.html = '<!doctype html><html><head><meta charset="utf-8">'+
       '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; base-uri &apos;none&apos;; form-action &apos;none&apos;">'+
-      '<style>body{font:var(--vscode-font-size) var(--vscode-font-family);line-height:1.6;padding:16px 22px;color:var(--vscode-editor-foreground);overflow-wrap:anywhere}img{max-width:100%;height:auto}img[width]{display:block;width:100%;margin:16px auto}pre{overflow:auto;padding:12px;background:var(--vscode-textCodeBlock-background)}table{border-collapse:collapse}td,th{padding:5px 12px;border:1px solid var(--vscode-panel-border)}h2{border-bottom:1px solid var(--vscode-panel-border);padding-bottom:6px}</style></head><body>'+
+      '<style>body{font:var(--vscode-font-size) var(--vscode-font-family);line-height:1.6;padding:16px 22px;color:var(--vscode-editor-foreground);overflow-wrap:anywhere}img{max-width:100%;height:auto}p.mcr-display img{display:block;margin:16px auto}img[width]{display:block;width:100%;margin:16px auto}pre{overflow:auto;padding:12px;background:var(--vscode-textCodeBlock-background)}table{border-collapse:collapse}td,th{padding:5px 12px;border:1px solid var(--vscode-panel-border)}h2{border-bottom:1px solid var(--vscode-panel-border);padding-bottom:6px}</style></head><body>'+
       body+'</body></html>';
   }
   const targets = new Map();
@@ -103,12 +103,14 @@ function activate(context) {
         if (!block?.text || block.text.length>64000 || token.isCancellationRequested) return;
         const kind = vscode.window.activeColorTheme.kind;
         const dark = kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast;
-        const {html} = await render(block.text,dark,config(doc).get('maxWidth',480));
+        const {sections} = await render(block.text,dark,config(doc).get('maxWidth',480));
         if (token.isCancellationRequested) return;
-        const body = new vscode.MarkdownString(html);
-        body.supportHtml = true;
-        body.isTrusted = false;
-        const contents = [body];
+        const contents = sections.map(section=>{
+          const part = new vscode.MarkdownString(section);
+          part.supportHtml = true;
+          part.isTrusted = false;
+          return part;
+        });
         // Do not send file URIs through Markdown command links. VS Code can rewrite them.
         const id = ++serial;
         targets.set(id,{doc,line:block.first});
@@ -148,4 +150,4 @@ function activate(context) {
     })
   );
 }
-module.exports = {activate};
+module.exports = {activate,deactivate:require('./diagrams').dispose};
