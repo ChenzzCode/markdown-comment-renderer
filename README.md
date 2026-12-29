@@ -14,7 +14,7 @@ Preview **Markdown, LaTeX formulas, and Mermaid diagrams** directly in VS Code s
 
 ## Quick start
 
-1. In VS Code 1.109.0 or later, select **Install** on the extension page. For a local package, use **Extensions → … → Install from VSIX…** and select `markdown-comment-renderer-0.1.0.vsix`.
+1. In VS Code 1.109.0 or later, select **Install** on the extension page. For a local package, use **Extensions → … → Install from VSIX…** and select `markdown-comment-renderer-0.3.0.vsix`.
 2. Paste the example below into a `.cpp` file. Hover over any line inside the comment.
 3. Select **Open Preview to the Side**. Change the label `Reduce current` and watch the preview update.
 
@@ -53,7 +53,7 @@ See [examples/power.cpp](https://github.com/ChenzzCode/markdown-comment-renderer
 
 ## Quick comment actions
 
-Select code or Markdown text in an editable file and right-click. Each action works on whole lines and can be undone with one **Undo**.
+Select code or Markdown text in an editable file and choose **Markdown Comment Renderer** from the context menu. Each action works on whole lines and can be undone with one **Undo**.
 
 | Action | Result |
 | --- | --- |
@@ -62,6 +62,12 @@ Select code or Markdown text in an editable file and right-click. Each action wo
 | **Remove MD Comment** | Unwrap the enclosing MD block or remove the selected MD line prefixes. |
 
 To remove a whole comment without selecting it, place the cursor inside the block or a consecutive group of MD lines. Ordinary comments are left alone. Use line comments when the selected text contains a block terminator. These commands insert C-style markers even in plain text and Markdown files.
+
+### Keyboard shortcuts and snippets
+
+Press **Ctrl+Alt+M** (**Cmd+Alt+M** on macOS), release, then press **P** for preview, **B** for a block, **L** for line comments, or **U** to uncomment.
+
+In C-style languages such as C++, type `mdcomment`, `mdflow`, `mdseq` or `mdmath` and choose the snippet from IntelliSense. Press Tab to edit each placeholder. Doxygen-style `/// md`, `//! md` and `/*! md ... */` also work. Ordinary Doxygen comments stay unchanged.
 
 ## Writing comments
 
@@ -162,6 +168,12 @@ Place the cursor inside the comment before running a command. The Command Palett
 
 **Comment Preview** reuses one panel. Moving the cursor leaves the selected comment visible. Editing the comment refreshes the panel after a short pause. Open a different comment to switch the panel to it. If you move an entire block, reopen it from its new location.
 
+In the side panel, click **Locked** to follow the cursor between marked comments. Click **Following cursor** to pin the current comment. Moving outside a marked comment keeps the last preview visible.
+
+Use **+**, **-**, or Ctrl/Cmd + mouse wheel to zoom. Drag a zoomed diagram to pan. Double-click to toggle enlarged and fitted views. **Fit** adapts to the panel and **100%** restores the original size. **SVG** and **PNG** open a save dialog for the entire diagram. PNG export uses up to twice the original dimensions, capped at 4096 pixels per side.
+
+Mermaid syntax errors appear alongside the original source. Hover over a comment or open its preview to see errors in **Problems**. Line and column markers use the positions supplied by Mermaid. Editing a file clears previous diagnostics until the next preview.
+
 The native preview uses VS Code's Markdown features. Its title follows the editor language, and its diagram support depends on the installed Markdown renderer.
 
 ## Settings
@@ -173,7 +185,11 @@ Search for `Markdown Comment Renderer` in Settings, or add these entries to `set
 ```json
 {
   "markdownCommentRenderer.maxLines": 300,
-  "markdownCommentRenderer.maxWidth": 480
+  "markdownCommentRenderer.maxWidth": 480,
+  "markdownCommentRenderer.followCursor": false,
+  "markdownCommentRenderer.diagnostics": true,
+  "markdownCommentRenderer.refreshDelay": 180,
+  "markdownCommentRenderer.mermaidTheme": "auto"
 }
 ```
 
@@ -181,6 +197,10 @@ Search for `Markdown Comment Renderer` in Settings, or add these entries to `set
 | --- | ---: | ---: | --- |
 | `markdownCommentRenderer.maxLines` | 300 | 10–1500 | Maximum lines scanned for one comment, including the opening and closing lines |
 | `markdownCommentRenderer.maxWidth` | 480 | 220–900 | Maximum width in pixels of each diagram in the hover |
+| `markdownCommentRenderer.followCursor` | false | true / false | Follow the cursor when opening the panel |
+| `markdownCommentRenderer.diagnostics` | true | true / false | Show Mermaid errors in Problems |
+| `markdownCommentRenderer.refreshDelay` | 180 | 50-1500 | Wait after editing, in milliseconds |
+| `markdownCommentRenderer.mermaidTheme` | auto | auto, default, dark, forest, neutral | Select the diagram theme |
 
 Small diagrams keep their natural size. Wider diagrams shrink proportionally. Raising `maxWidth` does not enlarge a small diagram. VS Code controls the hover frame. To give a large chart more room, open **Comment Preview** and drag the editor group divider.
 

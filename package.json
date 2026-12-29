@@ -1,7 +1,7 @@
 {
   "name": "markdown-comment-renderer",
   "displayName": "Markdown Comment Renderer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "icon": "media/icon.png",
   "publisher": "ChenzzCode",
   "author": {
@@ -77,6 +77,13 @@
     "menus": {
       "editor/context": [
         {
+          "submenu": "mcr.actions",
+          "when": "editorTextFocus",
+          "group": "navigation@99"
+        }
+      ],
+      "mcr.actions": [
+        {
           "command": "markdownCommentRenderer.preview",
           "group": "navigation@99",
           "when": "editorTextFocus && editorLangId != markdown"
@@ -114,9 +121,75 @@
           "minimum": 220,
           "maximum": 900,
           "description": "Maximum hover diagram width in pixels."
+        },
+        "markdownCommentRenderer.followCursor": {
+          "type": "boolean",
+          "default": false,
+          "description": "Follow the cursor between marked comments when opening a side preview."
+        },
+        "markdownCommentRenderer.diagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Report Mermaid errors in the Problems panel for previewed comments."
+        },
+        "markdownCommentRenderer.refreshDelay": {
+          "type": "integer",
+          "default": 180,
+          "description": "Delay before refreshing an edited comment, in milliseconds.",
+          "minimum": 50,
+          "maximum": 1500
+        },
+        "markdownCommentRenderer.mermaidTheme": {
+          "type": "string",
+          "default": "auto",
+          "description": "Choose the Mermaid theme for hover and side previews.",
+          "enum": [
+            "auto",
+            "default",
+            "dark",
+            "forest",
+            "neutral"
+          ]
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "mcr.actions",
+        "label": "Markdown Comment Renderer"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "markdownCommentRenderer.preview",
+        "key": "ctrl+alt+m p",
+        "mac": "cmd+alt+m p",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "markdownCommentRenderer.block",
+        "key": "ctrl+alt+m b",
+        "mac": "cmd+alt+m b",
+        "when": "editorTextFocus && !editorReadonly && editorHasSelection"
+      },
+      {
+        "command": "markdownCommentRenderer.line",
+        "key": "ctrl+alt+m l",
+        "mac": "cmd+alt+m l",
+        "when": "editorTextFocus && !editorReadonly && editorHasSelection"
+      },
+      {
+        "command": "markdownCommentRenderer.uncomment",
+        "key": "ctrl+alt+m u",
+        "mac": "cmd+alt+m u",
+        "when": "editorTextFocus && !editorReadonly"
+      }
+    ],
+    "snippets": [
+      {
+        "path": "./snippets/comments.code-snippets"
+      }
+    ]
   },
   "scripts": {
     "test": "node --test test/*.test.js",

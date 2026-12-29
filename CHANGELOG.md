@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Zoom, pan, fit and export Mermaid diagrams as SVG or PNG in Comment Preview.
+- Follow the cursor or lock the preview. Keep zoom and scroll position during edits.
+- Group editor actions in a submenu and add shortcuts, snippets and marked Doxygen comments.
+- Show Mermaid errors in Problems and support theme, diagnostics and refresh settings.
+- Share pending renders, cache formulas and release idle workers.
+
 ## 0.2.0
 
 - Separate display equations and diagrams in hovers while keeping inline math with the surrounding text.
