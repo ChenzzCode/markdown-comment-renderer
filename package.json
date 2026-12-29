@@ -1,0 +1,120 @@
+{
+  "name": "markdown-comment-renderer",
+  "displayName": "Markdown Comment Renderer",
+  "version": "0.1.0",
+  "icon": "media/icon.png",
+  "publisher": "ChenzzCode",
+  "author": {
+    "name": "Chenzhanzhan",
+    "email": "3186161516@qq.com",
+    "url": "https://github.com/ChenzzCode"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChenzzCode/markdown-comment-renderer.git"
+  },
+  "homepage": "https://github.com/ChenzzCode/markdown-comment-renderer",
+  "bugs": {
+    "url": "https://github.com/ChenzzCode/markdown-comment-renderer/issues"
+  },
+  "description": "Render Markdown, LaTeX equations, and Mermaid diagrams directly in code comments with live preview and quick commenting support.",
+  "engines": {
+    "vscode": "^1.109.0"
+  },
+  "license": "MIT",
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "markdownCommentRenderer.preview",
+        "title": "Markdown Comment Renderer: Open Preview to the Side"
+      },
+      {
+        "command": "markdownCommentRenderer.native",
+        "title": "Markdown Comment Renderer: Open Native Markdown Preview"
+      },
+      {
+        "command": "markdownCommentRenderer.block",
+        "title": "Add MD Block Comment",
+        "category": "Markdown Comment Renderer",
+        "enablement": "!editorReadonly && editorHasSelection"
+      },
+      {
+        "command": "markdownCommentRenderer.line",
+        "title": "Add MD Line Comments",
+        "category": "Markdown Comment Renderer",
+        "enablement": "!editorReadonly && editorHasSelection"
+      },
+      {
+        "command": "markdownCommentRenderer.uncomment",
+        "title": "Remove MD Comment",
+        "category": "Markdown Comment Renderer",
+        "enablement": "!editorReadonly"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "markdownCommentRenderer.preview",
+          "group": "navigation@99",
+          "when": "editorTextFocus && editorLangId != markdown"
+        },
+        {
+          "command": "markdownCommentRenderer.block",
+          "group": "1_modification@20",
+          "when": "!editorReadonly && editorHasSelection"
+        },
+        {
+          "command": "markdownCommentRenderer.line",
+          "group": "1_modification@21",
+          "when": "!editorReadonly && editorHasSelection"
+        },
+        {
+          "command": "markdownCommentRenderer.uncomment",
+          "group": "1_modification@22",
+          "when": "!editorReadonly"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Markdown Comment Renderer",
+      "properties": {
+        "markdownCommentRenderer.maxLines": {
+          "type": "number",
+          "default": 300,
+          "minimum": 10,
+          "maximum": 1500,
+          "description": "Maximum lines scanned for one md comment."
+        },
+        "markdownCommentRenderer.maxWidth": {
+          "type": "number",
+          "default": 480,
+          "minimum": 220,
+          "maximum": 900,
+          "description": "Maximum hover diagram width in pixels."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "python3 scripts/package.py"
+  },
+  "dependencies": {
+    "mathjax-full": "3.2.2"
+  },
+  "optionalDependencies": {
+    "beautiful-mermaid": "1.1.3"
+  }
+}
