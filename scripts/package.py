@@ -12,18 +12,17 @@ dest = root / "dist" / f"{name}-{version}.vsix"
 dest.parent.mkdir(exist_ok=True)
 files = [root / f for f in ["package.json", "README.md", "LICENSE", "examples/power.cpp"]]
 files.append(root / pkg["icon"])
+files.append(root / "CHANGELOG.md")
+files.append(root / "media/flowchart.png")
 files.extend(sorted((root / "src").glob("*.js")))
 modules = root / "node_modules"
 math = modules / "mathjax-full"
 files += [math / "LICENSE", math / "package.json"]
 files.extend(sorted((math / "js").rglob("*.js")))
-if (modules / "beautiful-mermaid").is_dir():
-    for module in ("beautiful-mermaid", "elkjs"):
-        folder = modules / module
-        assert (folder / "package.json").exists(), module
-        files.extend(sorted(p for p in folder.rglob("*") if p.is_file() and
-                            (p.suffix in (".js", ".mjs", ".cjs", ".json") or
-                             p.name.lower().startswith(("license", "notice")))))
+mermaid = modules / "mermaid"
+if json.loads((mermaid / "package.json").read_text(encoding="utf8"))["version"] != pkg["dependencies"]["mermaid"]:
+    raise ValueError("Install the pinned Mermaid version before packaging")
+files += [mermaid / "package.json", mermaid / "LICENSE", mermaid / "dist" / "mermaid.min.js"]
 assert (math / "js" / "mathjax.js") in files
 manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
@@ -31,10 +30,16 @@ manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 <Identity Language="en-US" Id="{name}" Version="{version}" Publisher="{pkg['publisher']}"/>
 <DisplayName>{escape(pkg['displayName'])}</DisplayName>
 <Description xml:space="preserve">{escape(pkg['description'])}</Description>
-<Categories>Visualization,Other</Categories>
+<Tags>{escape(','.join(pkg['keywords']))}</Tags>
+<Categories>{escape(','.join(pkg['categories']))}</Categories>
+<GalleryFlags>Public</GalleryFlags>
 <Properties>
 <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{pkg['engines']['vscode']}"/>
 <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="ui,workspace"/>
+<Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="{escape(pkg['homepage'])}"/>
+<Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value="{escape(pkg['homepage'])}#quick-start"/>
+<Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="{escape(pkg['bugs']['url'])}"/>
+<Property Id="Microsoft.VisualStudio.Services.Links.GitHub" Value="{escape(pkg['homepage'])}"/>
 </Properties>
 <License>extension/LICENSE</License>
 <Icon>extension/{pkg['icon']}</Icon>
@@ -43,8 +48,10 @@ manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 <Dependencies/>
 <Assets>
 <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/{pkg['icon']}" Addressable="true"/>
+<Asset Type="Microsoft.VisualStudio.Services.Screenshots.1" Path="extension/media/flowchart.png" Addressable="true"/>
 <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
 <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
+<Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="extension/CHANGELOG.md" Addressable="true"/>
 <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE" Addressable="true"/>
 </Assets>
 </PackageManifest>'''
