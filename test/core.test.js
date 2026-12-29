@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { extract, blocks } = require('../src/comments');
-const { offline } = require('../src/diagrams');
+const { renderMermaid } = require('../src/diagrams');
 const { render, diagram } = require('../src/render');
 const doc = raw => {
   const lines = raw.split(/\r?\n/);
@@ -55,8 +55,8 @@ test('all three examples in both themes, grouped single-line comments',async()=>
     }
   }
 });
-test('offline renderer escapes labels, retains dollar signs and branches',()=>{
-  const svg = offline('graph LR\nA["$a$ & <x>"] -->|yes| B{Ready?}\nB --> A',true);
+test('offline renderer escapes labels, retains dollar signs and branches',async()=>{
+  const svg = await renderMermaid('graph LR\nA["$a$ & <x>"] -->|yes| B{Ready?}\nB --> A',true);
   assert.match(svg,/\$a\$ &amp; &lt;x&gt;/);
   assert.doesNotMatch(svg,/NaN|undefined/);
   assert.match(svg,/yes/);
@@ -72,9 +72,9 @@ test('oversized input preserves source on failure',async()=>{
   const html = (await render(code,true)).html;
   assert.ok(html.includes(code) && html.includes('Diagram unavailable'));
 });
-test('unsupported constructs fail explicitly in offline mode',()=>{
-  assert.throws(()=>offline('gantt\nsection Setup',false));
-  assert.throws(()=>offline('graph TD\nA -->',false));
+test('invalid syntax preserves the original text',async()=>{
+  const code=fence('not-a-diagram');
+  assert.ok((await render(code,false)).html.includes(code));
 });
 
 test('hover preserves natural size and shrinks proportionally', async()=>{
@@ -90,4 +90,49 @@ test('hover preserves natural size and shrinks proportionally', async()=>{
 test('settings expose only line and width limits',()=>{
   const settings=require('../package.json').contributes.configuration.properties;
   assert.deepEqual(Object.keys(settings).sort(),['markdownCommentRenderer.maxLines','markdownCommentRenderer.maxWidth']);
+});
+
+test('official Mermaid renders nested labels and grouped flow in both views', async()=>{
+  const source = [
+    'flowchart TB',
+    'input["Inputs"]',
+    'subgraph cycle["Controller::step()"]',
+    'prepare["Phase::prepare()<br/>计算各相功率边界和基础功率"]',
+    'control["Control<br/>目标功率"]',
+    'distribute["Phase::distribute()<br/>分配三相功率"]',
+    'prepare --> control --> distribute',
+    'end',
+    'input --> prepare',
+    'distribute --> output["Outputs"]'
+  ].join('\n');
+  for (const dark of [false,true]) for (const width of [480,4000]) {
+    const {html}=await render(fence(source),dark,width);
+    const [svg]=images(html);
+    assert.match(svg,/data-mermaid-version="13\.0\.0"/);
+    assert.match(svg,/cluster-label[^>]*>Controller::step\(\)/);
+    assert.equal((svg.match(/<tspan /g)||[]).length,6);
+    assert.match(svg,/计算各相功率边界和基础功率/);
+    assert.doesNotMatch(svg,/foreignObject|&lt;br|<script/i);
+  }
+});
+test('official engine handles class diagrams and recovers after an invalid diagram',async()=>{
+  await assert.rejects(diagram('not-a-diagram',true));
+  assert.match(await diagram('classDiagram\nDevice <|-- Charger',true),/Charger/);
+});
+test('README: inline math stays in prose and display math precedes the chart',async()=>{
+  const readme=fs.readFileSync(__dirname+'/../README.md','utf8');
+  const input=readme.split(tick+'\x60cpp')[1].trim();
+  const source=extract(doc(input),1).text;
+  const {sections}=await render(source,true);
+  assert.equal(sections.length,3);
+  assert.match(sections[0],/load, <img [^>]+> is the line-to-line/);
+  assert.match(images(sections[1])[0],/data-mml-node/);
+  assert.match(images(sections[2])[0],/mermaid-flowchart/);
+  for(const section of sections) assert.equal(images(section).length,1);
+});
+test('adjacent charts stay separate and preserve trailing Markdown',async()=>{
+  const chart=fence('flowchart TD\nA --> B');
+  const {sections}=await render([chart,chart,'## Notes','- End'].join('\n'),false);
+  assert.deepEqual(sections.map(s=>images(s).length),[1,1,0]);
+  assert.equal(sections[2],'## Notes\n- End');
 });

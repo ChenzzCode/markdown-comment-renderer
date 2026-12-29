@@ -47,10 +47,11 @@ test('extension activation, hover, cancellation and trusted side preview action'
   assert.equal(await hover(lines.indexOf('void PowerControl();')),undefined);
   for (const [line,n] of [[7,2],[21,1],[34,1]]) {
     const h = await hover(line);
-    const [body,link] = h.contents;
-    assert.equal(body.isTrusted,false);
-    assert.equal(body.supportHtml,true);
-    const svg = [...body.value.matchAll(/base64,([^"]+)/g)].map(m=>Buffer.from(m[1],'base64').toString());
+    const link = h.contents.at(-1);
+    const parts = h.contents.slice(0,-1);
+    assert.ok(parts.every(p=>p.isTrusted===false && p.supportHtml));
+    assert.match(parts.at(-1).value,/^<p align="center"><img /);
+    const svg = parts.flatMap(p=>[...p.value.matchAll(/base64,([^"]+)/g)].map(m=>Buffer.from(m[1],'base64').toString()));
     assert.equal(svg.length,n);
     assert.ok(svg.every(s=>s.startsWith('<svg') && s.endsWith('</svg>')));
     if (process.env.CMR_SVG_DIR) svg.forEach((s,i)=>fs.writeFileSync(path.join(process.env.CMR_SVG_DIR,line+'-'+i+'.svg'),s));
