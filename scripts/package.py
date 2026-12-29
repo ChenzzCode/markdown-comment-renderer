@@ -12,6 +12,7 @@ dest = root / "dist" / f"{name}-{version}.vsix"
 dest.parent.mkdir(exist_ok=True)
 files = [root / f for f in ["package.json", "README.md", "LICENSE", "examples/power.cpp"]]
 files.append(root / pkg["icon"])
+files.append(root / "snippets/comments.code-snippets")
 files.append(root / "CHANGELOG.md")
 files.append(root / "media/flowchart.png")
 files.extend(sorted((root / "src").glob("*.js")))
@@ -57,6 +58,7 @@ manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 </PackageManifest>'''
 types = {"png":"image/png", "vsixmanifest":"text/xml", "json":"application/json", "js":"application/javascript",
          "cjs":"application/javascript", "mjs":"application/javascript", "md":"text/markdown", "cpp":"text/plain"}
+types["code-snippets"] = "application/json"
 content = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
 for ext, mime in types.items():
     content += f'<Default Extension="{ext}" ContentType="{mime}"/>'
