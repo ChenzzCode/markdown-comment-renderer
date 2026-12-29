@@ -1,7 +1,7 @@
 {
   "name": "markdown-comment-renderer",
   "displayName": "Markdown Comment Renderer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "icon": "media/icon.png",
   "publisher": "ChenzzCode",
   "author": {
@@ -22,6 +22,17 @@
     "vscode": "^1.109.0"
   },
   "license": "MIT",
+  "keywords": [
+    "markdown",
+    "comments",
+    "mermaid",
+    "latex",
+    "mathjax",
+    "hover",
+    "live preview",
+    "flowchart",
+    "documentation"
+  ],
   "categories": [
     "Visualization",
     "Other"
@@ -112,9 +123,7 @@
     "package": "python3 scripts/package.py"
   },
   "dependencies": {
-    "mathjax-full": "3.2.2"
-  },
-  "optionalDependencies": {
-    "beautiful-mermaid": "1.1.3"
+    "mathjax-full": "3.2.2",
+    "mermaid": "13.0.0"
   }
 }

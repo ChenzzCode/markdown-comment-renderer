@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/icon.png" width="112" alt="Markdown Comment Renderer logo">
+  <img src="https://raw.githubusercontent.com/ChenzzCode/markdown-comment-renderer/main/media/icon.png" width="112" alt="Markdown Comment Renderer logo">
 </p>
 
 # Markdown Comment Renderer
@@ -14,7 +14,7 @@ Preview **Markdown, LaTeX formulas, and Mermaid diagrams** directly in VS Code s
 
 ## Quick start
 
-1. In VS Code 1.109.0 or later, open **Extensions** and select **… → Install from VSIX…**. Choose `markdown-comment-renderer-0.1.0.vsix`.
+1. In VS Code 1.109.0 or later, select **Install** on the extension page. For a local package, use **Extensions → … → Install from VSIX…** and select `markdown-comment-renderer-0.1.0.vsix`.
 2. Paste the example below into a `.cpp` file. Hover over any line inside the comment.
 3. Select **Open Preview to the Side**. Change the label `Reduce current` and watch the preview update.
 
@@ -49,7 +49,7 @@ flowchart TD
     D --> E
 ```
 
-See [examples/power.cpp](examples/power.cpp) for a longer control loop, a state machine, and a message exchange.
+See [examples/power.cpp](https://github.com/ChenzzCode/markdown-comment-renderer/blob/main/examples/power.cpp) for a longer control loop, a state machine, and a message exchange.
 
 ## Quick comment actions
 
@@ -119,7 +119,7 @@ Detection uses text patterns. Triple-quoted strings still follow the host langua
 
 ## Mermaid examples
 
-Put the diagram type on the first line inside a `mermaid` fence. Use one statement per line for the lightweight renderer.
+Put the diagram type on the first line inside a `mermaid` fence. Hover and Comment Preview use the bundled official Mermaid 13.0.0 engine offline. Flowcharts support subgraphs, chained arrows, and explicit line breaks such as `A["Prepare<br/>Compute limits"]`.
 
 ### State transitions
 
@@ -156,7 +156,7 @@ void exchangeData();
 | --- | --- | --- |
 | Hover | Rest the pointer on a marked comment | Reading a formula or small diagram without leaving the code |
 | Comment Preview | Select **Open Preview to the Side** in the hover or editor context menu | Keeping one comment visible while editing it |
-| Native Markdown Preview | Run **Markdown Comment Renderer: Open Native Markdown Preview** from the Command Palette | Trying Mermaid syntax beyond the bundled renderer's subset |
+| Native Markdown Preview | Run **Markdown Comment Renderer: Open Native Markdown Preview** from the Command Palette | Trying Mermaid syntax using the editor's own renderer |
 
 Place the cursor inside the comment before running a command. The Command Palette also offers **Markdown Comment Renderer: Open Preview to the Side**.
 
@@ -190,17 +190,17 @@ Small diagrams keep their natural size. Wider diagrams shrink proportionally. Ra
 | --- | --- |
 | No hover | Check the `md` marker, closing delimiter, and `maxLines`. Make sure editor hovers are enabled. |
 | Two previews appear in one hover | If the original extension is also enabled, disable one of the two extensions for that workspace. |
-| Diagram source appears instead of a chart | Check the closing fence and diagram header. Try **Open Native Markdown Preview** for subgraphs, styling, or other advanced syntax. |
+| Diagram source appears instead of a chart | Check the closing fence and diagram header. Try **Open Native Markdown Preview** to compare with the editor's Mermaid version. |
 | Side panel shows plain text | Check that VS Code's built-in **Markdown Language Features** extension is enabled. |
 | Preview stopped following edits | Place the cursor in the updated block and run **Open Preview to the Side** again. |
 
-The hover and custom panel accept up to 64,000 characters per comment and 8,000 per diagram. The lightweight renderer supports up to 50 nodes and 65 links for flowcharts and state diagrams, or 8 participants and 35 messages for sequence diagrams.
+The hover and custom panel accept up to 64,000 characters per comment and 8,000 per diagram. Rendering runs in a separate worker with an eight-second timeout. When a diagram cannot be rendered, its source stays visible.
 
 ## Build from source
 
 Use Node.js 20 or later, npm, and Python 3.9 or later. Installing the packaged VSIX requires no separate Node.js or Python setup.
 
-From a fresh checkout, run the following commands for the lightweight build.
+From a fresh checkout, run the following commands to build the offline extension.
 
 ```sh
 npm install --omit=optional --ignore-scripts
@@ -210,12 +210,11 @@ python3 scripts/package.py
 
 On Windows, use `py -3 scripts/package.py` if your Python installation provides the `py` launcher. The package is written to `dist/`.
 
-For a build with [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid), use `npm install --include=optional --ignore-scripts` in place of the first command. When present, this renderer takes precedence over the lightweight renderer. Diagram layout and supported syntax may differ.
 
 ## Credits and license
 
-- Original project by Axel Delaval — [https://github.com/AxelDlv00/comment-markdown-render](https://github.com/AxelDlv00/comment-markdown-render)
-- Formula rendering — [MathJax](https://github.com/mathjax/MathJax), Apache-2.0
-- Optional diagram rendering — [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) and [ELK.js](https://github.com/kieler/elkjs)
+- Original project by Axel Delaval - [https://github.com/AxelDlv00/comment-markdown-render](https://github.com/AxelDlv00/comment-markdown-render)
+- Formula rendering - [MathJax](https://github.com/mathjax/MathJax), Apache-2.0
+- Diagram rendering - [Mermaid](https://github.com/mermaid-js/mermaid), MIT
 
-Markdown Comment Renderer is distributed under the [MIT License](LICENSE). Third-party components retain their own licenses.
+Markdown Comment Renderer is distributed under the [MIT License](https://github.com/ChenzzCode/markdown-comment-renderer/blob/main/LICENSE). Third-party components retain their own licenses.
