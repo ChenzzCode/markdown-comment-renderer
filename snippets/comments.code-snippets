@@ -1,0 +1,57 @@
+{
+  "Markdown comment": {
+    "scope": "c,cpp,csharp,java,javascript,typescript,javascriptreact,typescriptreact,go,rust,swift,kotlin,php",
+    "prefix": "mdcomment",
+    "body": [
+      "/** md",
+      " * ## ${1:Title}",
+      " *",
+      " * ${2:Description}",
+      " */",
+      "$0"
+    ],
+    "description": "Markdown comment"
+  },
+  "Mermaid flowchart": {
+    "scope": "c,cpp,csharp,java,javascript,typescript,javascriptreact,typescriptreact,go,rust,swift,kotlin,php",
+    "prefix": "mdflow",
+    "body": [
+      "/** md",
+      " * ```mermaid",
+      " * flowchart TD",
+      " *     A[${1:Start}] --> B{${2:Ready?}}",
+      " *     B -->|Yes| C[${3:Proceed}]",
+      " *     B -->|No| A",
+      " * ```",
+      " */",
+      "$0"
+    ],
+    "description": "Mermaid flowchart"
+  },
+  "Mermaid sequence diagram": {
+    "scope": "c,cpp,csharp,java,javascript,typescript,javascriptreact,typescriptreact,go,rust,swift,kotlin,php",
+    "prefix": "mdseq",
+    "body": [
+      "/** md",
+      " * ```mermaid",
+      " * sequenceDiagram",
+      " *     ${1:Controller}->>${2:Device}: ${3:Request}",
+      " *     $2-->>$1: ${4:Response}",
+      " * ```",
+      " */",
+      "$0"
+    ],
+    "description": "Mermaid sequence diagram"
+  },
+  "Display equation": {
+    "scope": "c,cpp,csharp,java,javascript,typescript,javascriptreact,typescriptreact,go,rust,swift,kotlin,php",
+    "prefix": "mdmath",
+    "body": [
+      "/** md",
+      " * \\$\\$ ${1:E = mc^2} \\$\\$",
+      " */",
+      "$0"
+    ],
+    "description": "Display equation"
+  }
+}
