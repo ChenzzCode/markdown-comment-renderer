@@ -7,7 +7,7 @@ parentPort.on('message',async ({source,dark})=>{
     const engine=globalThis.mermaid;
     engine.initialize({
       startOnLoad:false, securityLevel:'strict', htmlLabels:false,
-      theme:dark?'dark':'default', maxTextSize:8000, maxEdges:500,
+      theme:typeof dark==='string'?dark:dark?'dark':'default', maxTextSize:8000, maxEdges:500,
       fontFamily:'Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif',
       flowchart:{htmlLabels:false,wrappingWidth:480}
     });

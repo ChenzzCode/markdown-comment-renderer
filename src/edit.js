@@ -1,7 +1,7 @@
 'use strict';
 
-const lineMarker = /^([ \t]*)\/\/[ \t]*md\b:?[ \t]?/;
-const start = /^([ \t]*)\/\*+[ \t]*md\b:?[ \t]?/;
+const lineMarker = /^([ \t]*)\/\/[\/!]?[ \t]*md\b:?[ \t]?/;
+const start = /^([ \t]*)\/\*+!?[ \t]*md\b:?[ \t]?/;
 
 function span(selection) {
   const first = selection.start.line;

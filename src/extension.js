@@ -11,6 +11,59 @@ function activate(context) {
   const uri = vscode.Uri.from({scheme,path:'/Comment Preview.md'});
   const changed = new vscode.EventEmitter();
   let current, timer, panel, revision=0;
+  let follow=false, cursorTimer, latest, activeDoc;
+  const issues=vscode.languages.createDiagnosticCollection('Markdown Comment Renderer');
+  function diagnose(doc,block,errors) {
+    if (doc.isClosed) return;
+    const keep=(issues.get(doc.uri)||[]).filter(d=>d.range.start.line<block.first || d.range.start.line>block.last);
+    if(config(doc).get('diagnostics',true)) for(const error of errors) {
+      const line=Math.min(block.last,block.start+error.line);
+      const raw=doc.lineAt(line).text;
+      const content=block.text.split('\n')[error.line]||'';
+      const start=Math.min(raw.length,Math.max(0,raw.indexOf(content))+error.column-1);
+      const diagnostic=new vscode.Diagnostic(new vscode.Range(line,start,line,Math.min(raw.length,start+1)),error.message,vscode.DiagnosticSeverity.Error);
+      diagnostic.source='Mermaid';
+      keep.push(diagnostic);
+    }
+    issues.set(doc.uri,keep);
+  }
+  function send() {
+    if(panel && latest) return panel.webview.postMessage({...latest,follow});
+  }
+  async function receive(m) {
+    if(!panel || !m) return;
+    if(m.type==='ready') return send();
+    if(m.type==='toggle') {
+      follow=!follow;
+      panel.webview.postMessage({type:'preview',follow});
+      if(follow) track(vscode.window.activeTextEditor);
+      return;
+    }
+    if(m.type!=='export'|| !latest || m.revision!==latest.revision || !Number.isInteger(m.index)) return;
+    const chart=latest.charts[m.index];
+    if(!chart || !['SVG','PNG'].includes(m.format)) return;
+    const png=m.format==='PNG';
+    if(png && (typeof m.data!=='string'||m.data.length>32000000||!m.data.startsWith('data:image/png;base64,iVBORw0KGgo'))) return;
+    const bytes=Buffer.from((png?m.data:chart).split(',')[1],'base64');
+    try {
+      const dest=await vscode.window.showSaveDialog({saveLabel:'Export '+m.format,filters:{[m.format]:[m.format.toLowerCase()]}});
+      if(dest) await vscode.workspace.fs.writeFile(dest,bytes);
+    } catch(e){vscode.window.showErrorMessage('Diagram export failed. '+e.message);}
+  }
+  function track(editor) {
+    clearTimeout(cursorTimer);
+    if(!follow || !panel || !editor || editor.document.languageId==='markdown') return;
+    cursorTimer=setTimeout(()=>{
+      const doc=editor.document;
+      if(!follow || !panel || doc.isClosed || doc.uri.scheme===scheme) return;
+      const block=comment(doc,editor.selection.active.line);
+      if(!block?.text || block.text.length>64000 || (activeDoc===doc && current.line===block.first && current.text===block.text)) return;
+      clearTimeout(timer);
+      activeDoc=doc;
+      current={source:doc.uri.toString(),line:block.first};
+      update(block.text);
+    },100);
+  }
   async function paint() {
     const active = panel;
     if (!active || !current) return;
@@ -18,28 +71,37 @@ function activate(context) {
     const source = current.text;
     const kind = vscode.window.activeColorTheme.kind;
     const dark = kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast;
-    const {html} = await render(source,dark,4000);
+    const doc=activeDoc;
+    const {html,errors}=await render(source,dark,4000,config(doc).get('mermaidTheme','auto'),()=>ticket!==revision);
+    if(ticket!==revision || active!==panel) return;
+    const block=!doc.isClosed && current.line>=0 && current.line<doc.lineCount && comment(doc,current.line);
+    if(block?.text===source) diagnose(doc,block,errors);
+    const images=[],charts=[],tags=[];
+    const prefix='MCR'+require('node:crypto').randomBytes(12).toString('hex');
     let body;
     try {
-      const images = [];
-      const markdown = html.replace(/<img src="data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+"(?: width="\d+" height="\d+")?>/g,
-        tag=>'MCRIMAGE'+(images.push(tag)-1)+'END');
-      body = await vscode.commands.executeCommand('markdown.api.render',markdown);
-      if (typeof body==='string') body=body.replace(/<p([^>]*)>\s*(MCRIMAGE\d+END)\s*<\/p>/g,'<p class="mcr-display">$2</p>').replace(/MCRIMAGE(\d+)END/g,(key,n)=>images[n] || key);
-      if (typeof body !== 'string') throw Error('No renderer');
+      const markdown=html.replace(/<img src="(data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+)"( width="\d+" height="\d+")?>/g,
+        (tag,src,size)=>{
+          images.push(src);
+          if(size)charts.push(src);
+          return prefix+(tags.push(tag)-1)+'END';
+        });
+      body=await vscode.commands.executeCommand('markdown.api.render',markdown);
+      body=body.replace(new RegExp(prefix+'(\\d+)END','g'),(_,n)=>tags[n]);
     } catch {
-      body = '<pre>'+source.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>';
+      body='<pre>'+source.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>';
     }
-    if (ticket!==revision || panel!==active) return;
-    active.webview.html = '<!doctype html><html><head><meta charset="utf-8">'+
-      '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; base-uri &apos;none&apos;; form-action &apos;none&apos;">'+
-      '<style>body{font:var(--vscode-font-size) var(--vscode-font-family);line-height:1.6;padding:16px 22px;color:var(--vscode-editor-foreground);overflow-wrap:anywhere}img{max-width:100%;height:auto}p.mcr-display img{display:block;margin:16px auto}img[width]{display:block;width:100%;margin:16px auto}pre{overflow:auto;padding:12px;background:var(--vscode-textCodeBlock-background)}table{border-collapse:collapse}td,th{padding:5px 12px;border:1px solid var(--vscode-panel-border)}h2{border-bottom:1px solid var(--vscode-panel-border);padding-bottom:6px}</style></head><body>'+
-      body+'</body></html>';
+    if(ticket!==revision || active!==panel) return;
+    latest={type:'preview',key:current.source+'#'+current.line,revision:ticket,body,images,charts};
+    return send();
   }
   const targets = new Map();
   let serial = 0;
   function update(text) {
-    if (current.text === text) return;
+    if (current.text === text) {
+      if(panel && latest?.revision!==revision) return paint();
+      return;
+    }
     current.text = text;
     changed.fire(uri);
     return paint();
@@ -49,6 +111,21 @@ function activate(context) {
     return extract(doc,line,Math.min(1500,Math.max(10,Math.floor(config(doc).get('maxLines',300)))));
   }
   context.subscriptions.push(
+    issues,
+    vscode.window.onDidChangeTextEditorSelection(e=>track(e.textEditor)),
+    vscode.window.onDidChangeActiveTextEditor(track),
+    vscode.workspace.onDidCloseTextDocument(doc=>{
+      issues.delete(doc.uri);
+      for(const [id,t] of targets) if(t.doc===doc) targets.delete(id);
+    }),
+    vscode.workspace.onDidChangeConfiguration(e=>{
+      if(e.affectsConfiguration('markdownCommentRenderer')){
+        issues.clear();
+        if(activeDoc && e.affectsConfiguration('markdownCommentRenderer.followCursor'))
+          follow=config(activeDoc).get('followCursor',false);
+        paint();
+      }
+    }),
     vscode.workspace.registerTextDocumentContentProvider(scheme,{
       onDidChange: changed.event,
       provideTextDocumentContent() { return current?.text || ''; }
@@ -60,6 +137,7 @@ function activate(context) {
       if (editor) {
         const block = comment(editor.document,editor.selection.active.line);
         if (block?.text) {
+          activeDoc=editor.document;
           current={source:editor.document.uri.toString(),line:block.first,text:current?.text};
           await update(block.text);
         }
@@ -68,8 +146,9 @@ function activate(context) {
       await vscode.workspace.openTextDocument(uri);
       await vscode.commands.executeCommand('markdown.showLockedPreviewToSide',uri);
     }),
-    {dispose(){clearTimeout(timer);}},
+    {dispose(){clearTimeout(timer);clearTimeout(cursorTimer);targets.clear();revision++;}},
     vscode.workspace.onDidChangeTextDocument(({document,contentChanges})=>{
+      if(contentChanges.length) issues.delete(document.uri);
       for (const target of targets.values()) {
         if (target.doc !== document) continue;
         const first = target.line;
@@ -79,6 +158,7 @@ function activate(context) {
         }
       }
       if (!current || document.uri.toString()!==current.source || !contentChanges.length) return;
+      if(latest?.revision!==revision) revision++;
       // Track the opening line across insertions above the comment.
       const before = current.line;
       for (const {range,text} of contentChanges) {
@@ -92,9 +172,10 @@ function activate(context) {
         const block = current.line>=0 && current.line<document.lineCount && comment(document,current.line);
         if (block?.text && block.text.length<=64000) {
           current.line=block.first;
+          if(latest?.key!==current.source+'#'+current.line) revision++;
           update(block.text);
         } else update('*Comment unavailable. Reopen the preview from a valid md comment.*');
-      },180);
+      },config(document).get('refreshDelay',180));
     }),
     vscode.languages.registerHoverProvider('*',{
       async provideHover(doc,pos,token) {
@@ -103,8 +184,11 @@ function activate(context) {
         if (!block?.text || block.text.length>64000 || token.isCancellationRequested) return;
         const kind = vscode.window.activeColorTheme.kind;
         const dark = kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast;
-        const {sections} = await render(block.text,dark,config(doc).get('maxWidth',480));
-        if (token.isCancellationRequested) return;
+        const version=doc.version;
+        const stale=()=>token.isCancellationRequested || version!==doc.version || doc.isClosed;
+        const {sections,errors}=await render(block.text,dark,config(doc).get('maxWidth',480),config(doc).get('mermaidTheme','auto'),stale);
+        if (stale()) return;
+        diagnose(doc,block,errors);
         const contents = sections.map(section=>{
           const part = new vscode.MarkdownString(section);
           part.supportHtml = true;
@@ -133,13 +217,18 @@ function activate(context) {
         return vscode.window.showInformationMessage('Place the cursor inside a valid md comment.');
       }
       clearTimeout(timer);
+      clearTimeout(cursorTimer);
+      activeDoc=doc;
       current = {source:doc.uri.toString(),line:block.first,text:current?.text};
       try {
         if (!panel) {
           panel = vscode.window.createWebviewPanel('markdownCommentRenderer.preview','Comment Preview',
             {viewColumn:vscode.ViewColumn.Beside,preserveFocus:true},
-            {enableScripts:false,enableCommandUris:false,localResourceRoots:[]});
-          panel.onDidDispose(()=>{panel=undefined;revision++;});
+            {enableScripts:true,enableCommandUris:false,localResourceRoots:[]});
+          follow=config(doc).get('followCursor',false);
+          panel.webview.onDidReceiveMessage(receive);
+          panel.webview.html=require('./preview').shell();
+          panel.onDidDispose(()=>{panel=undefined;latest=undefined;clearTimeout(cursorTimer);revision++;});
           context.subscriptions.push(panel);
         } else panel.reveal(panel.viewColumn,true);
         if (current.text===block.text) await paint();

@@ -1,11 +1,16 @@
 'use strict';
 
-const marker = /^\s*(?:\/\/|#|--|;+|%|')\s*md\b:?[ \t]?/;
-const opening = /(\/\*+|\/-|"""|''')\s*md\b:?[ \t]?/;
+const marker = /^\s*(?:\/\/[\/!]?|#|--|;+|%|')\s*md\b:?[ \t]?/;
+const opening = /(\/\*+!?|\/-|"""|''')\s*md\b:?[ \t]?/;
 const closeFor = token => token.startsWith('/*') ? '*/' : token === '/-' ? '-/' : token;
 
 function extract(doc, line, limit = 300) {
   const at = i => doc.lineAt(i).text;
+  function result(first,last,rows) {
+    const raw=rows.join('\n');
+    const skipped=raw.slice(0,raw.length-raw.trimStart().length).split('\n').length-1;
+    return {first,last,text:raw.trim(),start:first+skipped};
+  }
   if (marker.test(at(line))) {
     let first = line, last = line;
     while (first > 0 && line - first < limit && marker.test(at(first-1))) first--;
@@ -13,7 +18,7 @@ function extract(doc, line, limit = 300) {
     if (last-first >= limit) return;
     const rows = [];
     for (let i = first; i <= last; i++) rows.push(at(i).replace(marker, ''));
-    return { first, last, text: rows.join('\n').trim() };
+    return result(first,last,rows);
   }
   for (let first = line; first >= 0 && line-first < limit; first--) {
     const found = opening.exec(at(first));
@@ -28,7 +33,7 @@ function extract(doc, line, limit = 300) {
       rows.push(s);
       if (col >= 0) {
         if (i < line) return;
-        return { first, last: i, text: rows.join('\n').trim() };
+        return result(first,i,rows);
       }
     }
     return;
