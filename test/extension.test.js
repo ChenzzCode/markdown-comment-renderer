@@ -12,6 +12,7 @@ test('extension activation, hover, cancellation and trusted side preview action'
   let changed, firstUri, provider, content, preview, opened, snapshot, notice;
   const doc = {uri:{scheme:'file',toString:()=> 'file:///examples/power.cpp'}, version:1,
     languageId:'cpp', lineCount:lines.length, lineAt:i=>({text:lines[i]})};
+  let receive, select, saved, payload;
   const api = {
     EventEmitter:class {fire(uri){snapshot=content.provideTextDocumentContent(uri);}},
     ColorThemeKind:{Dark:2,HighContrast:3},
@@ -20,18 +21,19 @@ test('extension activation, hover, cancellation and trusted side preview action'
     Hover:class {constructor(contents,range){this.contents=contents;this.range=range;}},
     Uri:{from:opts=>opts},
     workspace:{
+      onDidChangeConfiguration(){},onDidCloseTextDocument(){},fs:{writeFile:async(_,b)=>saved=b},
       onDidChangeTextDocument:f=>{changed=f;},textDocuments:[doc],getConfiguration:()=>({get:(_,fallback)=>fallback}),
       registerTextDocumentContentProvider:(_,c)=>{content=c;},
       openTextDocument:async uri=>{snapshot=content.provideTextDocumentContent(uri);}
     },
     ViewColumn:{Beside:-2},
-    window:{onDidChangeActiveColorTheme:()=>{},createWebviewPanel:(id,title,col,options)=>{
+    window:{showSaveDialog:async()=>({}),onDidChangeTextEditorSelection:f=>select=f,onDidChangeActiveTextEditor(){},onDidChangeActiveColorTheme:()=>{},createWebviewPanel:(id,title,col,options)=>{
       assert.equal(title,'Comment Preview');
-      assert.equal(options.enableScripts,false);
-      opened={webview:{},onDidDispose(){},reveal(){}};
+      assert.equal(options.enableScripts,true);
+      opened={webview:{onDidReceiveMessage:f=>receive=f,postMessage:m=>{if(m.body)payload=m;}},onDidDispose(){},reveal(){}};
       return opened;
     },activeColorTheme:{kind:2},showInformationMessage:s=>{notice=s;}},
-    languages:{registerHoverProvider:(_,p)=>{provider=p;}},
+    languages:{createDiagnosticCollection:()=>({get(){},set(){},delete(){}}),registerHoverProvider:(_,p)=>{provider=p;}},
     commands:{
       registerCommand:(_,f)=>{preview=f;},
       executeCommand:async (id,source)=>{assert.equal(id,'markdown.api.render');return source;}
@@ -61,10 +63,19 @@ test('extension activation, hover, cancellation and trusted side preview action'
     doc.version++;
     await preview(...args);
     firstUri ||= opened; assert.equal(firstUri,opened);
-    assert.match(opened.webview.html,/data:image\/svg/);
-    assert.doesNotMatch(opened.webview.html,/MCRIMAGE/);
+    assert.match(payload.body,/data:image\/svg/);
+    assert.doesNotMatch(payload.body,/MCRIMAGE/);
     assert.equal(notice,undefined);
   }
+  assert.match(opened.webview.html,/script-src 'nonce-/);
+  await receive({type:'export',format:'SVG',revision:payload.revision,index:0});
+  assert.match(saved.toString(),/^<svg/);
+  await receive({type:'toggle'});
+  select({textEditor:{document:doc,selection:{active:{line:7}}}});
+  await new Promise(resolve=>setTimeout(resolve,160));
+  assert.equal(payload.images.length,2);
+  await receive({type:'toggle'});
+  await preview(3);
   lines.unshift('int extra;');
   doc.lineCount++;
   const message=lines.findIndex(s=>s.includes('A->>B:'));
@@ -73,5 +84,5 @@ test('extension activation, hover, cancellation and trusted side preview action'
   changed({document:doc,contentChanges:[{range:{start:{line:0},end:{line:0,character:0}},text:'int extra;\n'}]});
   await new Promise(resolve=>setTimeout(resolve,230));
   assert.ok(snapshot.includes('New message'));
-  assert.ok([...opened.webview.html.matchAll(/base64,([^"]+)/g)].some(m=>Buffer.from(m[1],'base64').toString().includes('New message')));
+  assert.ok([...payload.body.matchAll(/base64,([^"]+)/g)].some(m=>Buffer.from(m[1],'base64').toString().includes('New message')));
 });

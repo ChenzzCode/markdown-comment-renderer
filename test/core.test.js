@@ -87,9 +87,9 @@ test('hover preserves natural size and shrinks proportionally', async()=>{
   assert.deepEqual(await size(1800),[w,h]);
   assert.deepEqual(await size(50),[50,Math.floor(h*50/w)]);
 });
-test('settings expose only line and width limits',()=>{
+test('settings exclude retired height and canvas options',()=>{
   const settings=require('../package.json').contributes.configuration.properties;
-  assert.deepEqual(Object.keys(settings).sort(),['markdownCommentRenderer.maxLines','markdownCommentRenderer.maxWidth']);
+  assert.ok(!Object.keys(settings).some(k=>/fixedCanvas|maxHeight/.test(k)));
 });
 
 test('official Mermaid renders nested labels and grouped flow in both views', async()=>{
@@ -135,4 +135,34 @@ test('adjacent charts stay separate and preserve trailing Markdown',async()=>{
   const {sections}=await render([chart,chart,'## Notes','- End'].join('\n'),false);
   assert.deepEqual(sections.map(s=>images(s).length),[1,1,0]);
   assert.equal(sections[2],'## Notes\n- End');
+});
+
+test('Doxygen markers require md and preserve nested list formatting',()=>{
+  assert.equal(extract(doc('/// @brief Power'),0),undefined);
+  assert.equal(extract(doc('/// md Title\n//! md - Detail'),1).text,'Title\n- Detail');
+  assert.equal(extract(doc('/*! md\n * - A\n *   - B\n */'),1).text,'- A\n  - B');
+});
+test('syntax errors map to the source line after prose and a previous diagram',async()=>{
+  const src=['/** md',' * Intro',' *',...fence('flowchart TD\nA --> B').split('\n').map(s=>' * '+s),
+    ' * '+tick+'mermaid',' * flowchart TD',' * A --> B[',' * '+tick,' */'];
+  const block=extract(doc(src.join('\n')),1);
+  const {errors}=await render(block.text,false);
+  assert.equal(errors.length,1);
+  assert.equal(src[block.start+errors[0].line],' * A --> B[');
+  assert.equal(errors[0].column,8);
+});
+test('concurrent renders share work and respect theme and cancellation',async()=>{
+  const source='flowchart LR\nAlpha --> Omega';
+  const first=diagram(source,'forest');
+  assert.equal(first,diagram(source,'forest'));
+  assert.notEqual(await first,await diagram(source,'dark'));
+  assert.deepEqual((await render(fence(source),true,480,'auto',()=>true)).sections,[]);
+});
+test('preview script parses and uses a fresh nonce for every panel',()=>{
+  const shell=require('../src/preview').shell;
+  const html=shell();
+  const [,nonce,script]=html.match(/<script nonce="([^"]+)">([\s\S]*)<\/script>/);
+  assert.ok(html.includes("script-src 'nonce-"+nonce+"'"));
+  assert.ok(!shell().includes(nonce));
+  new (require('node:vm').Script)(script);
 });
